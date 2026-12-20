@@ -16,6 +16,7 @@
 #endif
 #include "AVFrameHolder.hpp"
 #include "InputManager.hpp"
+#include "StreamLog.hpp"
 #include "click_gesture_recognizer.hpp"
 #include "helper.hpp"
 #include "ingame_overlay_view.hpp"
@@ -94,6 +95,8 @@ void overrideButtonsIfNeeded(bool value)
 }
 
 StreamingView::StreamingView(const Host& host, const AppInfo& app) : host(host), app(app) {
+    // Start saving this stream's log before anything is logged about it.
+    StreamLog::begin(host, app);
     Application::getPlatform()->disableScreenDimming(true);
 #ifdef __SWITCH2__
     clocks = std::make_unique<Switch2Clocks>();
@@ -120,6 +123,7 @@ StreamingView::StreamingView(const Host& host, const AppInfo& app) : host(host),
         host, [ASYNC_TOKEN](GSResult<SERVER_DATA> result) {
             ASYNC_RELEASE
             if (!result.isSuccess()) {
+                streamEndReason = fmt::format("host connection failed: {} (code {})", result.error(), result.code());
                 showError(result.error(), [this]() { terminate(false); });
                 return;
             }
@@ -133,6 +137,7 @@ StreamingView::StreamingView(const Host& host, const AppInfo& app) : host(host),
 
                 loader->setHidden(true);
                 if (!result.isSuccess()) {
+                    streamEndReason = fmt::format("stream start failed: {} (code {})", result.error(), result.code());
                     showError(result.error(), [this]() { terminate(false); });
                 }
             }, result.value().isSunshine());
@@ -608,7 +613,12 @@ void StreamingView::reportTermination() {
         return;
     terminationReported = true;
 
-    if (session->termination_error() != ML_ERROR_NO_VIDEO_TRAFFIC) {
+    const int error = session->termination_error();
+    streamEndReason = error == ML_ERROR_NO_VIDEO_TRAFFIC
+                          ? fmt::format("no video traffic from host (error {})", error)
+                          : fmt::format("connection terminated (error {})", error);
+
+    if (error != ML_ERROR_NO_VIDEO_TRAFFIC) {
         terminate(false);
         return;
     }
@@ -623,6 +633,9 @@ void StreamingView::terminate(bool terminateApp) {
 
     MoonlightInputManager::instance().setRumbleEnabled(false);
     session->stop(terminateApp);
+    StreamLog::end(streamEndReason.empty()
+                       ? (terminateApp ? "user disconnect, host app quit requested" : "user disconnect")
+                       : streamEndReason);
 
     bool hasOverlays =
         Application::getActivitiesStack().back() != this->getParentActivity();
@@ -836,5 +849,8 @@ StreamingView::~StreamingView() {
         ->getKeyboardKeyStateChanged()
         ->unsubscribe(keysSubscription);
     session->stop(false);
+    // Safety net for views torn down without terminate(); no-op once the log
+    // was already saved there.
+    StreamLog::end(streamEndReason.empty() ? "streaming view closed" : streamEndReason);
     delete session;
 }

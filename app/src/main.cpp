@@ -12,6 +12,7 @@
 #ifdef __SWITCH__
 #include <switch.h>
 #include <sys/stat.h>
+#include <unistd.h>
 #endif
 
 #ifdef __PSV__
@@ -39,6 +40,7 @@ unsigned int sceLibcHeapSize             = 24 * 1024 * 1024;
 
 #include "DiscoverManager.hpp"
 #include "MoonlightSession.hpp"
+#include "StreamLog.hpp"
 #include "SwitchMoonlightSessionDecoderAndRenderProvider.hpp"
 
 
@@ -96,8 +98,10 @@ void preferSwitchCore(int ordinal) {
 #endif
 
 int main(int argc, char* argv[]) {
-#ifdef __SWITCH2__
+#ifdef __SWITCH__
     // Keep diagnostics available after a failed launch or streaming session.
+    // Every run logs to startup.log, and every stream additionally saves its
+    // own log to logs/stream-*.log for debugging after the stream ended.
     mkdir("sdmc:/switch/Moonlight-Switch", 0777);
     if (FILE* log = fopen("sdmc:/switch/Moonlight-Switch/startup.log", "w"))
     {
@@ -106,9 +110,13 @@ int main(int argc, char* argv[]) {
         dup2(fileno(log), fileno(stderr));
         setvbuf(stderr, nullptr, _IONBF, 0);
     }
+    StreamLog::install();
+#ifdef __SWITCH2__
     brls::Logger::info("SWITCH2_BUILD: id={} renderer=native-vulkan", MOONLIGHT_SWITCH2_BUILD_ID);
     brls::Logger::info(
         "Switch 2 startup: libounce, native Vulkan UI/video over OunceVK; H.264/AV1 hardware available; HEVC software");
+#endif
+    brls::Logger::info("Logging to sdmc:/switch/Moonlight-Switch/startup.log, stream logs in sdmc:/switch/Moonlight-Switch/logs");
 #endif
     // Enable recording for Twitter memes
 #ifdef __SWITCH__
@@ -212,6 +220,9 @@ int main(int argc, char* argv[]) {
         }
 #endif
     }
+
+    // Closing the app while a stream is still running keeps its log too.
+    StreamLog::end("application exiting");
 
     // Exit
 #if defined(PLATFORM_TVOS)

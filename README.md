@@ -42,6 +42,18 @@ Or download it from [HB App Store](https://apps.fortheusers.org/switch/Moonlight
 ### iOS, tvOS and macOS
 Accept [invite for TestFlight](https://testflight.apple.com/join/P9EX5vQ5) and download app from there
 
+## Debug logs
+
+On Switch 1 and Switch 2 every run writes its full log to
+`sdmc:/switch/Moonlight-Switch/startup.log` (replaced on the next launch).
+In addition, every stream saves its own log to
+`sdmc:/switch/Moonlight-Switch/logs/stream-YYYYMMDD-HHMMSS.log`: it starts when
+the stream view opens and ends with a summary (end reason, requested and
+negotiated stream format, decoder and render statistics) when the stream stops
+or the app exits. The log is written unbuffered, so it also keeps everything up
+to a crash, and the ten newest stream logs are kept. Attach the newest file
+from `logs/` when reporting streaming problems.
+
 ## Discord
 Feel free to join [Moonlight discord server](https://discord.gg/fmtcVPzaG4), you will find me there in "switch-help" channel 
 
