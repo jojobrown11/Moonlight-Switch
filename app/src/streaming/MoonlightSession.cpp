@@ -381,6 +381,10 @@ void MoonlightSession::start(ServerCallback<bool> callback, bool is_sunshine) {
     }
 #endif
 
+    brls::Logger::info("MoonlightSession: starting stream {}x{}@{} {} kbps, video formats 0x{:x}, sunshine={}",
+                       m_config.width, m_config.height, m_config.fps, m_config.bitrate,
+                       m_config.supportedVideoFormats, m_is_sunshine);
+
     LiInitializeConnectionCallbacks(&m_connection_callbacks);
     m_connection_callbacks.stageStarting = connection_stage_starting;
     m_connection_callbacks.stageComplete = connection_stage_complete;

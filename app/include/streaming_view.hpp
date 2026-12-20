@@ -59,6 +59,9 @@ class StreamingView : public brls::Box {
     TwoFingerScrollGestureRecognizer* scrollTouchRecognizer = nullptr;
     brls::Event<bool>::Subscription windowFocusSubscription;
     bool windowFocused = true;
+    // Why the stream ended, written to its saved log. Empty until an error
+    // or a termination is known; a plain user disconnect stays empty.
+    std::string streamEndReason;
 
     void onWindowFocusChanged(bool focused);
     void reportTermination();
