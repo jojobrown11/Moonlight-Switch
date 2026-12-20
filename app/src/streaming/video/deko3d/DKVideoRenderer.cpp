@@ -1123,7 +1123,16 @@ uint64_t timeCount = 0;
 
 void DKVideoRenderer::draw(NVGcontext* vg, int width, int height, AVFrame* frame,
                            int imageFormat) {
-    checkAndInitialize(width, height, frame);
+    // width/height are logical content units: the UI is drawn with
+    // nvgScale(windowScale), while the deko3d passes below render straight to
+    // the framebuffer in pixels. Convert so the post-processing targets and
+    // the final blit cover the whole framebuffer when docked (1.5x at 1080p)
+    // instead of only the top-left 1280x720 pixels.
+    const float scale = brls::Application::windowScale > 0.0f ? brls::Application::windowScale : 1.0f;
+    const int pixel_width  = static_cast<int>(std::lround(width * scale));
+    const int pixel_height = static_cast<int>(std::lround(height * scale));
+
+    checkAndInitialize(pixel_width, pixel_height, frame);
     if (!m_is_initialized) {
         return;
     }
@@ -1134,7 +1143,7 @@ void DKVideoRenderer::draw(NVGcontext* vg, int width, int height, AVFrame* frame
         m_video_render_stats_progress.measurement_start_timestamp = before_render;
     }
 
-    updateRenderState(width, height, frame);
+    updateRenderState(pixel_width, pixel_height, frame);
     updateFrameMapping(frame);
 
     if (cmdlist != 0) {
